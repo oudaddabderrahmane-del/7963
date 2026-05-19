@@ -1,8 +1,0 @@
-{
-  "experimentalServices": {
-    "frontend": {
-      "entrypoint": "frontend/package.json",
-      "routePrefix": "/"
-    }
-  }
-}
