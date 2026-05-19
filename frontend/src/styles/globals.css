@@ -1,0 +1,205 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+  * {
+    @apply border-dark-700;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  body {
+    @apply bg-black text-dark-50;
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 245, 255, 0.15);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 245, 255, 0.3);
+  }
+
+  ::selection {
+    background: rgba(0, 245, 255, 0.2);
+    color: #00f5ff;
+  }
+
+  /* Glassmorphism */
+  .glass {
+    @apply bg-dark-900/40 backdrop-blur-lg border border-dark-700/30;
+  }
+
+  .glass-dark {
+    @apply bg-dark-950/70 backdrop-blur-xl border border-dark-700/20;
+  }
+
+  /* Cyberpunk effects */
+  .cyber-border {
+    @apply border-2 border-cyberpunk-cyan shadow-lg shadow-cyberpunk-cyan/30;
+  }
+
+  .cyber-glow {
+    @apply shadow-lg shadow-cyberpunk-purple/50;
+  }
+
+  .cyber-text {
+    @apply text-cyberpunk-cyan font-bold tracking-wider;
+  }
+
+  /* Gradients */
+  .gradient-primary {
+    @apply bg-gradient-to-r from-cyberpunk-purple via-cyberpunk-pink to-cyberpunk-cyan;
+  }
+
+  .gradient-secondary {
+    @apply bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500;
+  }
+
+  /* Animations */
+  .animate-glow {
+    @apply animate-pulse-glow;
+  }
+
+  .animate-float-in {
+    @apply animate-float;
+  }
+
+  .transition-smooth {
+    @apply transition-all duration-300 ease-in-out;
+  }
+
+  /* Text gradient */
+  .text-gradient-cyan {
+    @apply bg-gradient-to-r from-cyan-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent;
+  }
+}
+
+@layer components {
+  /* Button variants */
+  .btn {
+    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition-smooth;
+  }
+
+  .btn-primary {
+    @apply btn bg-cyberpunk-cyan text-dark-950 hover:shadow-lg hover:shadow-cyberpunk-cyan/50;
+  }
+
+  .btn-secondary {
+    @apply btn bg-dark-700 text-dark-50 hover:bg-dark-600;
+  }
+
+  .btn-ghost {
+    @apply btn text-dark-300 hover:text-dark-50 hover:bg-dark-800;
+  }
+
+  /* Card component */
+  .card {
+    @apply glass rounded-xl p-6 transition-smooth hover:border-cyberpunk-cyan/50;
+  }
+
+  .card-dark {
+    @apply glass-dark rounded-xl p-6;
+  }
+
+  /* Section container */
+  .section {
+    @apply py-12 md:py-24 px-4 md:px-6;
+  }
+
+  .container-custom {
+    @apply max-w-7xl mx-auto;
+  }
+
+  /* Holographic border */
+  .holographic-border {
+    position: relative;
+  }
+
+  .holographic-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      rgba(0, 245, 255, 0.1),
+      transparent,
+      rgba(0, 100, 255, 0.1),
+      transparent,
+      rgba(0, 245, 255, 0.05)
+    );
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .holographic-border:hover::before {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .animate-shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.05),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  .text-glow-cyan {
+    text-shadow:
+      0 0 10px rgba(0, 245, 255, 0.5),
+      0 0 20px rgba(0, 245, 255, 0.3),
+      0 0 40px rgba(0, 245, 255, 0.1);
+  }
+
+  .text-glow-white {
+    text-shadow:
+      0 0 10px rgba(255, 255, 255, 0.3),
+      0 0 20px rgba(255, 255, 255, 0.1);
+  }
+
+  .bg-scanline {
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 245, 255, 0.02) 2px,
+      rgba(0, 245, 255, 0.02) 4px
+    );
+  }
+
+  .bg-noise {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02'/%3E%3C/svg%3E");
+  }
+}

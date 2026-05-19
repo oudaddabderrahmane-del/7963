@@ -1,0 +1,376 @@
+name: CD Production
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Specific image tag to deploy (leave empty to auto-detect)"
+        required: false
+        type: string
+      skip_security_scan:
+        description: "Skip security scan"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: 7963
+  ENVIRONMENT: production
+  K8S_NAMESPACE: 7963-platform
+  ARGOCD_APP_NAME: 7963-platform
+  TF_WORKSPACE: production
+
+jobs:
+  security-scan:
+    name: Full Security Scan
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.skip_security_scan }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy (Full)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-full-results.sarif
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: 1
+          ignore-unfixed: true
+
+      - name: Upload Trivy results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-full-results.sarif
+
+      - name: Snyk Dependency Scan
+        uses: snyk/actions/python@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=medium --all-projects
+
+      - name: Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: TFSec Infrastructure Scan
+        if: hashFiles('infra/terraform') != ''
+        working-directory: infra/terraform
+        run: |
+          terraform init -backend=false
+          tfsec . --format sarif --output tfsec-results.sarif
+        continue-on-error: true
+
+      - name: Upload TFSec results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: infra/terraform/tfsec-results.sarif
+
+      - name: Dependency Check Summary
+        run: |
+          echo "## Security Scan Results" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Trivy: completed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Snyk: completed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Gitleaks: completed" >> $GITHUB_STEP_SUMMARY
+          echo "✅ TFSec: completed" >> $GITHUB_STEP_SUMMARY
+
+  build-images:
+    name: Build & Push Production Images
+    runs-on: ubuntu-latest
+    needs: [security-scan]
+    timeout-minutes: 30
+    outputs:
+      image_tag: ${{ steps.set-image-tag.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: set-image-tag
+        run: |
+          TAG="${{ inputs.image_tag || github.event.release.tag_name || github.sha }}"
+          echo "image_tag=$TAG" >> $GITHUB_OUTPUT
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push
+        run: |
+          chmod +x infra/ci/scripts/build-and-push.sh
+          REGISTRY=${{ env.ECR_REPOSITORY }} \
+          IMAGE_TAG=prod-${{ steps.set-image-tag.outputs.image_tag }} \
+          AWS_ACCOUNT_ID=${{ secrets.AWS_ACCOUNT_ID }} \
+          AWS_REGION=${{ env.AWS_REGION }} \
+          PUSH_IMAGES=true \
+          ./infra/ci/scripts/build-and-push.sh
+
+  terraform-plan:
+    name: Terraform Plan (Production)
+    runs-on: ubuntu-latest
+    needs: [build-images]
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.0
+
+      - name: Terraform Init
+        run: terraform init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}" -backend-config="key=production/terraform.tfstate"
+
+      - name: Terraform Workspace
+        run: terraform workspace select ${{ env.TF_WORKSPACE }} || terraform workspace new ${{ env.TF_WORKSPACE }}
+
+      - name: Terraform Plan
+        run: |
+          terraform plan \
+            -var="environment=${{ env.ENVIRONMENT }}" \
+            -var="image_tag=prod-${{ needs.build-images.outputs.image_tag }}" \
+            -var="aws_region=${{ env.AWS_REGION }}" \
+            -out=tfplan
+
+      - name: Upload Plan
+        uses: actions/upload-artifact@v3
+        with:
+          name: tfplan-production
+          path: infra/terraform/tfplan
+
+      - name: Post plan comment
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('infra/terraform/tfplan', 'utf8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '## Production Terraform Plan\n```\n' + plan.substring(0, 60000) + '\n```'
+            });
+
+  wait-for-approval:
+    name: Manual Approval Gate
+    runs-on: ubuntu-latest
+    needs: [terraform-plan]
+    environment:
+      name: production
+      url: https://app.7963.io
+    steps:
+      - name: Awaiting approval
+        run: |
+          echo "## Production Deployment Approval" >> $GITHUB_STEP_SUMMARY
+          echo "Deploying to **production** environment" >> $GITHUB_STEP_SUMMARY
+          echo "Image tag: prod-${{ needs.build-images.outputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "⏳ Waiting for manual approval..." >> $GITHUB_STEP_SUMMARY
+
+  terraform-apply:
+    name: Terraform Apply (Production)
+    runs-on: ubuntu-latest
+    needs: [wait-for-approval]
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.0
+
+      - name: Download Plan
+        uses: actions/download-artifact@v3
+        with:
+          name: tfplan-production
+          path: infra/terraform
+
+      - name: Terraform Init
+        run: terraform init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}" -backend-config="key=production/terraform.tfstate"
+
+      - name: Terraform Workspace
+        run: terraform workspace select ${{ env.TF_WORKSPACE }}
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+
+  deploy-argocd:
+    name: Deploy via ArgoCD
+    runs-on: ubuntu-latest
+    needs: [terraform-apply]
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ArgoCD CLI
+        run: |
+          curl -sSL -o argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+          chmod +x argocd
+          sudo mv argocd /usr/local/bin/
+
+      - name: ArgoCD Login
+        run: |
+            argocd login \
+            ${{ secrets.ARGOCD_SERVER }} \
+            --username ${{ secrets.ARGOCD_USERNAME }} \
+            --password ${{ secrets.ARGOCD_PASSWORD }} \
+            --insecure
+
+      - name: Update image tag in ArgoCD
+        run: |
+          IMAGE_TAG="prod-${{ needs.build-images.outputs.image_tag }}"
+          for service in auth-service user-service rider-service company-service feed-service ai-service notification-service live-service monetization-service search-service media-service; do
+            argocd app set ${{ env.ARGOCD_APP_NAME }} \
+              --helm-set "$service.image.tag=$IMAGE_TAG" || true
+          done
+
+      - name: Sync ArgoCD App
+        run: |
+          argocd app sync ${{ env.ARGOCD_APP_NAME }} \
+            --revision ${{ github.sha }} \
+            --prune \
+            --timeout 300
+
+          argocd app wait ${{ env.ARGOCD_APP_NAME }} \
+            --timeout 300 \
+            --health
+
+      - name: Verify deployment
+        run: |
+          argocd app get ${{ env.ARGOCD_APP_NAME }} -o json | \
+            jq -r '.status.sync.status, .status.health.status'
+
+  smoke-tests:
+    name: Production Smoke Tests
+    runs-on: ubuntu-latest
+    needs: [deploy-argocd]
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Health Check All Services
+        run: |
+          chmod +x infra/cd/scripts/health-check.sh
+          BASE_URL=https://api.7963.io \
+          ./infra/cd/scripts/health-check.sh
+
+      - name: Critical Path Smoke Tests
+        env:
+          BASE_URL: https://api.7963.io
+        run: |
+          critical_endpoints=(
+            "/api/v1/health"
+            "/api/v1/auth/login"
+            "/api/v1/users/me"
+            "/api/v1/feed"
+            "/api/v1/search"
+          )
+          for ep in "${critical_endpoints[@]}"; do
+            echo -n "Testing $ep... "
+            STATUS=$(curl -sf -o /dev/null -w "%{http_code}" "$BASE_URL$ep" 2>/dev/null || echo "000")
+            if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 500 ]; then
+              echo "OK ($STATUS)"
+            else
+              echo "FAILED ($STATUS)"
+              exit 1
+            fi
+          done
+
+      - name: Performance check (P99 < 2s)
+        run: |
+          for i in $(seq 1 10); do
+            START=$(date +%s%N)
+            curl -sf https://api.7963.io/api/v1/health > /dev/null
+            END=$(date +%s%N)
+            DURATION=$(( (END - START) / 1000000 ))
+            echo "Request $i: ${DURATION}ms"
+            if [ "$DURATION" -gt 2000 ]; then
+              echo "FAILED: Response time ${DURATION}ms exceeds 2000ms"
+              exit 1
+            fi
+          done
+          echo "Performance check passed"
+
+  notify:
+    name: Notify
+    runs-on: ubuntu-latest
+    needs: [smoke-tests]
+    if: always()
+    steps:
+      - name: Slack notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{ needs.smoke-tests.result }}
+          fields: repo,message,commit,author,action,eventName,ref,workflow
+          text: |
+            :rocket: Production deployment ${{ needs.smoke-tests.result == 'success' && 'succeeded' || 'failed' }}
+            App: 7963 Platform
+            Environment: production
+            Version: ${{ needs.build-images.outputs.image_tag }}
+            URL: https://app.7963.io
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Email notification (management)
+        if: always()
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: 587
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          subject: "Production Deployment ${{ needs.smoke-tests.result == 'success' && 'Completed' || 'Failed' }} - 7963 Platform"
+          to: management@7963.io, devops@7963.io
+          from: CI/CD Pipeline <cicd@7963.io>
+          body: |
+            Production deployment ${{ needs.smoke-tests.result == 'success' && 'completed successfully' || 'failed' }}
+            
+            Application: 7963 Platform
+            Environment: production
+            Version: ${{ needs.build-images.outputs.image_tag }}
+            Commit: ${{ github.sha }}
+            
+            View deployment: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}

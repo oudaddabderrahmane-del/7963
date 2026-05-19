@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-7963-platform
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+    app.kubernetes.io/part-of: 7963
+  annotations:
+    managed-by: argocd
+    description: "7963 Platform GitOps Repository"
+type: Opaque
+stringData:
+  type: git
+  url: https://github.com/7963/platform
+  name: 7963-platform
+  project: 7963
+  usernameSecret:
+    name: github-credentials
+    key: username
+  passwordSecret:
+    name: github-credentials
+    key: token
+  insecure: false
+  enableLfs: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-7963-helm-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+    app.kubernetes.io/part-of: 7963
+  annotations:
+    managed-by: argocd
+type: Opaque
+stringData:
+  type: helm
+  url: https://7963-helm.s3.amazonaws.com
+  name: 7963-helm-charts
+  project: 7963
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: 7963
+data:
+  repositories: |
+    - type: git
+      url: https://github.com/7963/platform
+      name: 7963-platform
+      project: 7963
+    - type: helm
+      url: https://7963-helm.s3.amazonaws.com
+      name: 7963-helm-charts
+      project: 7963
+  resource.customizations: |
+    monitoring.coreos.com/ServiceMonitor:
+      health.lua: |
+        hs = {}
+        hs.status = "Healthy"
+        return hs
+    monitoring.coreos.com/PrometheusRule:
+      health.lua: |
+        hs = {}
+        hs.status = "Healthy"
+        return hs
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-credentials
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: 7963
+type: Opaque
+stringData:
+  username: ${GITHUB_USERNAME}
+  token: ${GITHUB_TOKEN}

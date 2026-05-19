@@ -1,0 +1,308 @@
+{
+  "title": "7963 Microservices",
+  "uid": "microservices",
+  "version": 1,
+  "schemaVersion": 36,
+  "tags": ["7963", "microservices", "details"],
+  "timezone": "utc",
+  "editable": false,
+  "refresh": "15s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "panels": [
+    {
+      "title": "Auth / User / Rider / Company",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false
+    },
+    {
+      "title": "Request Rate - Auth",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"auth-service\"}[5m]))", "legendFormat": "Auth" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Request Rate - User",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"user-service\"}[5m]))", "legendFormat": "User" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Request Rate - Rider",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"rider-service\"}[5m]))", "legendFormat": "Rider" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Request Rate - Company",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 12, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"company-service\"}[5m]))", "legendFormat": "Company" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Error Rate - Identity",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 16, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=~\"auth-service|user-service\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=~\"auth-service|user-service\"}[5m])) * 100", "legendFormat": "Identity Error %" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Latency P99 - Identity",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 20, "y": 1 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{service=~\"auth-service|user-service\"}[5m])) by (le))", "legendFormat": "P99 Latency" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Feed / Search / Media",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 7 },
+      "collapsed": false
+    },
+    {
+      "title": "Feed Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"feed-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "sum(rate(http_requests_total{service=\"feed-service\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"feed-service\"}[5m])) * 100", "legendFormat": "Error %", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Search Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"search-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=\"search-service\"}[5m])) by (le))", "legendFormat": "P95 Latency", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Media Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"media-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "sum(rate(http_requests_total{service=\"media-service\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"media-service\"}[5m])) * 100", "legendFormat": "Error %", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Media Queue Depth",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 8 },
+      "datasource": "CloudWatch",
+      "targets": [
+        { "expr": "sqs_queue_messages_visible{queue=~\"media-.*\"}", "legendFormat": "{{ queue }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "AI Service",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "collapsed": false
+    },
+    {
+      "title": "AI Request Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 15 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"ai-service\"}[5m]))", "legendFormat": "Requests/s" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "AI Error Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 15 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"ai-service\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"ai-service\"}[5m])) * 100", "legendFormat": "Error %" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "AI Latency",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 8, "y": 15 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket{service=\"ai-service\"}[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{service=\"ai-service\"}[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{service=\"ai-service\"}[5m])) by (le))", "legendFormat": "p99" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "GPU Utilization",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 14, "y": 15 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "nvidia_gpu_utilization", "legendFormat": "GPU {{ gpu }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "AI Inference Latency",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 4, "x": 20, "y": 15 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(ai_inference_duration_seconds_bucket[5m])) by (le, model))", "legendFormat": "{{ model }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Notification / Live / Monetization",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 21 },
+      "collapsed": false
+    },
+    {
+      "title": "Notification Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 22 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"notification-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "sum(rate(notifications_sent_total[5m]))", "legendFormat": "Notifications Sent", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Live Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 22 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"live-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "sum(live_active_connections)", "legendFormat": "Active Connections", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Monetization Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 22 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{service=\"monetization-service\"}[5m]))", "legendFormat": "Request Rate" },
+        { "expr": "sum(rate(http_requests_total{service=\"monetization-service\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{service=\"monetization-service\"}[5m])) * 100", "legendFormat": "Error %", "yaxis": 2 }
+      ],
+      "fieldConfig": { "defaults": { "unit": "rps", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Revenue Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 22 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(platform_revenue_daily[1d])) by (plan_type)", "legendFormat": "{{ plan_type }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "USD", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Service Health Status",
+      "type": "table",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 28 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "probe_success",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "instance": "Service",
+              "probe_success": "Health",
+              "probe_duration_seconds": "Response Time (s)"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "displayMode": "color-background"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "CPU Usage by Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 36 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"7963-platform\"}[5m])) by (service) * 100", "legendFormat": "{{ service }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100, "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Memory Usage by Service",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 36 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "container_memory_working_set_bytes{namespace=\"7963-platform\"} / 1048576", "legendFormat": "{{ service }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "MB", "custom": { "showPoints": "never" } } }
+    },
+    {
+      "title": "Active Instances",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 36 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "count(kube_pod_status_ready{namespace=\"7963-platform\", condition=\"true\"}) by (pod)", "legendFormat": "{{ pod }}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "showPoints": "never" } } }
+    }
+  ]
+}

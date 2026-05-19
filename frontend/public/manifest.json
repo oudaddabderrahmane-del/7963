@@ -1,0 +1,42 @@
+{
+  "name": "7963 — The Future Of Motion",
+  "short_name": "7963",
+  "description": "Next-generation motorsport, engineering, AI, and performance culture platform.",
+  "start_url": "/",
+  "id": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090909",
+  "theme_color": "#090909",
+  "categories": ["motorsport", "entertainment", "social", "sports"],
+  "lang": "en",
+  "dir": "ltr",
+  "scope": "/",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "192x192", "purpose": "any" },
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "512x512", "purpose": "any maskable" },
+    { "src": "/apple-icon.svg", "type": "image/svg+xml", "sizes": "180x180", "purpose": "any" }
+  ],
+  "screenshots": [
+    {
+      "src": "/icon.svg",
+      "sizes": "1920x1080",
+      "type": "image/svg+xml",
+      "form_factor": "wide",
+      "label": "7963 on desktop"
+    }
+  ],
+  "edge_side_panel": {
+    "preferred_width": 360
+  },
+  "handle_links": "preferred",
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    { "name": "Feed", "short_name": "Feed", "url": "/feed" },
+    { "name": "Shorts", "short_name": "Shorts", "url": "/shorts" },
+    { "name": "Live", "short_name": "Live", "url": "/live" },
+    { "name": "Search", "short_name": "Search", "url": "/search" }
+  ]
+}

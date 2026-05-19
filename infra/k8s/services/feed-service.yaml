@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-service
+  namespace: 7963-platform
+  labels:
+    app: feed-service
+    environment: production
+spec:
+  selector:
+    app: feed-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8005
+      protocol: TCP
+  type: ClusterIP

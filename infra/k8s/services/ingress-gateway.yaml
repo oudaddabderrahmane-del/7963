@@ -1,0 +1,147 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: 7963-ingress
+  namespace: 7963-platform
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:ACCOUNT:certificate/CERT_ID"
+    alb.ingress.kubernetes.io/security-groups: "sg-WAF_SG_ID"
+    alb.ingress.kubernetes.io/wafv2-acl-arn: "arn:aws:wafv2:us-east-1:ACCOUNT:regional/webacl/7963-waf/ID"
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=60
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+spec:
+  rules:
+    - host: api.7963.io
+      http:
+        paths:
+          - path: /api/v1/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 80
+          - path: /api/v1/users
+            pathType: Prefix
+            backend:
+              service:
+                name: user-service
+                port:
+                  number: 80
+          - path: /api/v1/riders
+            pathType: Prefix
+            backend:
+              service:
+                name: rider-service
+                port:
+                  number: 80
+          - path: /api/v1/companies
+            pathType: Prefix
+            backend:
+              service:
+                name: company-service
+                port:
+                  number: 80
+          - path: /api/v1/feed
+            pathType: Prefix
+            backend:
+              service:
+                name: feed-service
+                port:
+                  number: 80
+          - path: /api/v1/search
+            pathType: Prefix
+            backend:
+              service:
+                name: search-service
+                port:
+                  number: 80
+          - path: /api/v1/media
+            pathType: Prefix
+            backend:
+              service:
+                name: media-service
+                port:
+                  number: 80
+          - path: /api/v1/ai
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-service
+                port:
+                  number: 80
+          - path: /api/v1/notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  number: 80
+          - path: /api/v1/live
+            pathType: Prefix
+            backend:
+              service:
+                name: live-service
+                port:
+                  number: 80
+          - path: /api/v1/monetization
+            pathType: Prefix
+            backend:
+              service:
+                name: monetization-service
+                port:
+                  number: 80
+          - path: /api/v1/profile
+            pathType: Prefix
+            backend:
+              service:
+                name: social-service
+                port:
+                  number: 80
+          - path: /api/v1/videos
+            pathType: Prefix
+            backend:
+              service:
+                name: social-service
+                port:
+                  number: 80
+          - path: /api/v1/chat
+            pathType: Prefix
+            backend:
+              service:
+                name: social-service
+                port:
+                  number: 80
+          - path: /api/v1/live/ws
+            pathType: Prefix
+            backend:
+              service:
+                name: social-service
+                port:
+                  number: 80
+          - path: /api/v1/ws
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  number: 80
+          - path: /api/v1/live/ws
+            pathType: Prefix
+            backend:
+              service:
+                name: live-service
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

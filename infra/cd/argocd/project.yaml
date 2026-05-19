@@ -1,0 +1,101 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: 7963
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: 7963-project
+    app.kubernetes.io/part-of: 7963
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "7963 Microservice Platform - Production Grade Project"
+  sourceRepos:
+    - "https://github.com/7963/platform"
+    - "https://github.com/7963/helm-charts"
+    - "https://7963-helm.s3.amazonaws.com"
+  destinations:
+    - namespace: 7963-platform
+      server: https://kubernetes.default.svc
+    - namespace: 7963-staging
+      server: https://kubernetes.default.svc
+    - namespace: 7963-monitoring
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+    - namespace: kube-system
+      server: https://kubernetes.default.svc
+  clusterResourceAllowlist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceBlacklist:
+    - group: "rbac.authorization.k8s.io"
+      kind: "ClusterRole"
+    - group: "rbac.authorization.k8s.io"
+      kind: "ClusterRoleBinding"
+  namespaceResourceWhitelist:
+    - group: "apps"
+      kind: "*"
+    - group: "batch"
+      kind: "*"
+    - group: "networking.k8s.io"
+      kind: "*"
+    - group: "policy"
+      kind: "*"
+    - group: "autoscaling"
+      kind: "*"
+    - group: "monitoring.coreos.com"
+      kind: "*"
+    - group: ""
+      kind: "*"
+  roles:
+    - name: admin
+      description: "Full administrative access to 7963 project"
+      policies:
+        - p, proj:7963:admin, applications, *, 7963/*, allow
+        - p, proj:7963:admin, exec, *, 7963/*, allow
+      groups:
+        - 7963-platform-admins
+    - name: developer
+      description: "Read-only access with sync capability"
+      policies:
+        - p, proj:7963:developer, applications, get, 7963/*, allow
+        - p, proj:7963:developer, applications, sync, 7963/*, allow
+        - p, proj:7963:developer, applications, get, 7963-staging/*, allow
+        - p, proj:7963:developer, applications, sync, 7963-staging/*, allow
+      groups:
+        - 7963-developers
+    - name: ci-bot
+      description: "CI/CD pipeline access"
+      policies:
+        - p, proj:7963:ci-bot, applications, sync, 7963/*, allow
+        - p, proj:7963:ci-bot, applications, get, 7963/*, allow
+        - p, proj:7963:ci-bot, applications, sync, 7963-staging/*, allow
+        - p, proj:7963:ci-bot, applications, get, 7963-staging/*, allow
+      jwtTokens:
+        - iat: $2a$10$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  syncWindows:
+    - kind: deny
+      schedule: "0 22 * * *"
+      duration: 6h
+      timeZone: America/New_York
+      applications:
+        - 7963-platform
+      clusters:
+        - https://kubernetes.default.svc
+      namespaces:
+        - 7963-platform
+      manualSync: false
+    - kind: allow
+      schedule: "0 6 * * 1-5"
+      duration: 16h
+      timeZone: America/New_York
+      applications:
+        - "*"
+      clusters:
+        - "*"
+      namespaces:
+        - "*"
+      manualSync: true
+  orphanedResources:
+    warn: false

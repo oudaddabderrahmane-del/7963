@@ -1,0 +1,50 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrahead %}
+<style>
+  :root {
+    --neon-blue: #00d4ff;
+    --crimson: #ff0040;
+    --dark-bg: #0a0a14;
+    --card-bg: rgba(10, 10, 30, 0.85);
+  }
+  body { background: var(--dark-bg); color: #e0e0e0; font-family: 'Inter', sans-serif; }
+  #header { background: var(--card-bg) !important; border-bottom: 1px solid rgba(0,212,255,0.1); }
+  .module { background: var(--card-bg) !important; border: 1px solid rgba(0,212,255,0.15) !important; border-radius: 12px; padding: 24px; backdrop-filter: blur(20px); }
+  #content { padding: 40px; }
+  .submit-row input { background: linear-gradient(135deg, #00d4ff, #0099cc) !important; color: #000 !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.05em; padding: 12px 32px !important; border-radius: 8px !important; border: none !important; }
+  .submit-row input:hover { box-shadow: 0 0 20px rgba(0,212,255,0.4); transform: translateY(-2px); }
+  .form-row { margin-bottom: 20px; }
+  .form-row label { color: #00d4ff !important; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+  .form-row input, .form-row select { background: rgba(10, 10, 30, 0.8); border: 1px solid rgba(0,212,255,0.15); color: #e0e0e0; padding: 10px 16px; border-radius: 8px; width: 100%; }
+  .form-row input:focus, .form-row select:focus { border-color: #00d4ff; box-shadow: 0 0 15px rgba(0,212,255,0.1); outline: none; }
+  h1 { color: white !important; font-size: 24px !important; font-weight: 800 !important; letter-spacing: -0.02em !important; }
+  .breadcrumbs { background: rgba(0,0,0,0.3) !important; border-bottom: 1px solid rgba(0,212,255,0.1) !important; }
+  .messagelist li { background: var(--card-bg) !important; border-left: 3px solid #00d4ff !important; color: #e0e0e0 !important; }
+  .messagelist li.warning { border-left-color: #ffaa00 !important; }
+  .messagelist li.error { border-left-color: #ff0040 !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <div class="module">
+    <h2 style="color: #00d4ff; font-size: 13px; text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 24px;">
+      Import Data · 7963
+    </h2>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="submit-row">
+        <input type="submit" value="Import File" class="default">
+      </div>
+    </form>
+    <div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid rgba(0,212,255,0.1);">
+      <p style="color: rgba(255,255,255,0.3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em;">
+        Supported formats: CSV, JSON · Max file size: 50MB
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

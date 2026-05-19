@@ -1,0 +1,76 @@
+apiVersion: 1
+contactPoints:
+  - name: email-devops
+    type: email
+    settings:
+      addresses: devops@7963.io
+      singleEmail: true
+    notify:
+      - severity: critical
+      - severity: warning
+      - severity: info
+
+  - name: slack-alerts
+    type: slack
+    settings:
+      url: ""
+      channel: "#7963-alerts"
+      username: "7963 Alertmanager"
+      icon_emoji: ":warning:"
+      title: |
+        {{ template "slack.title" . }}
+      text: |
+        {{ template "slack.text" . }}
+    notify:
+      - severity: critical
+      - severity: warning
+      - severity: info
+    jsonData:
+      token: ${SLACK_TOKEN}
+
+  - name: pagerduty-critical
+    type: pagerduty
+    settings:
+      routingKey: ${PAGERDUTY_ROUTING_KEY}
+      severity: critical
+      class: infra
+      group: platform
+    jsonData:
+      severityMapping:
+        critical: critical
+        warning: warning
+        info: info
+    notify:
+      - severity: critical
+
+  - name: webhook-custom
+    type: webhook
+    settings:
+      url: https://hooks.7963.io/alerts/webhook
+      httpMethod: POST
+      username: ""
+      password: ""
+      authorization_header: "Bearer ${WEBHOOK_TOKEN}"
+      maxAlerts: 50
+    notify:
+      - severity: critical
+      - severity: warning
+      - severity: info
+
+  - name: email-management
+    type: email
+    settings:
+      addresses: management@7963.io
+      singleEmail: true
+    notify:
+      - severity: critical
+      - severity: warning
+
+  - name: pagerduty-business
+    type: pagerduty
+    settings:
+      routingKey: ${PAGERDUTY_BUSINESS_ROUTING_KEY}
+      severity: critical
+      group: business
+    notify:
+      - severity: critical

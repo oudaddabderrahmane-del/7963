@@ -1,0 +1,122 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: 7963-platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: 7963-platform
+    app.kubernetes.io/part-of: 7963
+    app.kubernetes.io/managed-by: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: 7963
+  source:
+    repoURL: https://github.com/7963/platform
+    targetRevision: HEAD
+    path: infra/k8s
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-{{ .Values.environment }}.yaml
+      parameters:
+        - name: global.environment
+          value: production
+        - name: global.imageTag
+          value: latest
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: 7963-platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true
+      - RespectIgnoreDifferences=true
+      - Replace=false
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+        - /spec/template/spec/containers/0/image
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+      jsonPointers:
+        - /spec/metrics
+    - group: policy
+      kind: PodDisruptionBudget
+      jsonPointers:
+        - /spec/minAvailable
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /status
+  info:
+    - name: Environment
+      value: production
+    - name: Repository
+      value: https://github.com/7963/platform
+    - name: Slack
+      value: "#7963-deployments"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: 7963-platform-staging
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: 7963-platform-staging
+    app.kubernetes.io/part-of: 7963
+    app.kubernetes.io/managed-by: argocd
+    environment: staging
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: 7963
+  source:
+    repoURL: https://github.com/7963/platform
+    targetRevision: develop
+    path: infra/k8s/overlays/staging
+    helm:
+      valueFiles:
+        - values.yaml
+      parameters:
+        - name: global.environment
+          value: staging
+        - name: global.imageTag
+          value: staging-latest
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: 7963-staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - PruneLast=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas

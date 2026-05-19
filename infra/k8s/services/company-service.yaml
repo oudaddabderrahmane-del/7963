@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: company-service
+  namespace: 7963-platform
+  labels:
+    app: company-service
+    environment: production
+spec:
+  selector:
+    app: company-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8004
+      protocol: TCP
+  type: ClusterIP

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pgbouncer-config
+  namespace: 7963-platform
+  labels:
+    app: pgbouncer
+    environment: production
+data:
+  pgbouncer.ini: |
+    [databases]
+    * = host=postgres.7963-platform.svc.cluster.local port=5432
+
+    [pgbouncer]
+    listen_port = 6432
+    listen_addr = 0.0.0.0
+    auth_type = trust
+    auth_file = /etc/pgbouncer/userlist.txt
+    pool_mode = transaction
+    default_pool_size = 50
+    max_client_conn = 500
+    max_db_connections = 100
+    max_user_connections = 50
+    server_idle_timeout = 600
+    query_timeout = 30
+    pkt_buf = 4096
+    max_packet_size = 1048576
+    listen_backlog = 128
+    tcp_defer_accept = 1
+    tcp_socket_buffer = 0
+    tcp_keepalive = 1
+    tcp_keepidle = 10
+    tcp_keepintvl = 10
+    client_idle_timeout = 0
+    idle_transaction_timeout = 0
+    suspend_timeout = 10
+    server_round_robin = 0
+    stats_period = 60
+    log_connections = 1
+    log_disconnections = 1
+    verbose = 0
+  userlist.txt: |
+    "platform_admin" ""

@@ -1,0 +1,139 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: 7963-platform
+  namespace: 7963-platform
+  labels:
+    app: 7963-platform
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: 7963-platform
+  namespaceSelector:
+    matchNames:
+      - 7963-platform
+  endpoints:
+    - port: metrics
+      interval: 15s
+      path: /metrics
+      scheme: http
+      relabelings:
+        - sourceLabels:
+            - __meta_kubernetes_service_label_app
+          targetLabel: service
+        - sourceLabels:
+            - __meta_kubernetes_pod_name
+          targetLabel: pod
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: "go_.*"
+          action: drop
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: 7963-postgres-exporter
+  namespace: 7963-platform
+  labels:
+    app: postgres-exporter
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: postgres-exporter
+  namespaceSelector:
+    matchNames:
+      - 7963-platform
+  endpoints:
+    - port: metrics
+      interval: 30s
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: 7963-redis-exporter
+  namespace: 7963-platform
+  labels:
+    app: redis-exporter
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: redis-exporter
+  namespaceSelector:
+    matchNames:
+      - 7963-platform
+  endpoints:
+    - port: metrics
+      interval: 30s
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: 7963-ai-gpu
+  namespace: 7963-platform
+  labels:
+    app: ai-service
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: ai-service
+  namespaceSelector:
+    matchNames:
+      - 7963-platform
+  endpoints:
+    - port: gpu-metrics
+      interval: 15s
+      path: /metrics/gpu
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: 7963-cloudwatch-exporter
+  namespace: 7963-platform
+  labels:
+    app: cloudwatch-exporter
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: cloudwatch-exporter
+  namespaceSelector:
+    matchNames:
+      - 7963-platform
+  endpoints:
+    - port: metrics
+      interval: 60s
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: 7963-http-probes
+  namespace: 7963-platform
+  labels:
+    release: prometheus
+spec:
+  prober:
+    url: blackbox-exporter:9115
+    scheme: http
+    path: /probe
+  module: http_2xx
+  targets:
+    staticConfig:
+      targets:
+        - http://auth-service:8001/health
+        - http://user-service:8002/health
+        - http://rider-service:8003/health
+        - http://company-service:8004/health
+        - http://feed-service:8005/health
+        - http://ai-service:8006/health
+        - http://notification-service:8007/health
+        - http://live-service:8008/health
+        - http://monetization-service:8009/health
+        - http://search-service:8010/health
+        - http://media-service:8011/health

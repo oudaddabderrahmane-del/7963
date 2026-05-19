@@ -1,0 +1,81 @@
+version: "3.9"
+
+services:
+  database-engine:
+    build: .
+    ports:
+      - "8015:8015"
+    depends_on:
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_started
+    volumes:
+      - pickle_data:/app/data/pickle
+      - image_data:/app/data/images
+      - thumbnail_data:/app/data/thumbnails
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - PICKLE_DIR=/app/data/pickle
+      - IMAGE_DIR=/app/data/images
+      - THUMBNAIL_DIR=/app/data/thumbnails
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8015/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  elasticsearch:
+    image: elasticsearch:8.12.0
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
+
+  celery-worker:
+    build: .
+    command: celery -A app.workers.import_worker worker --loglevel=info
+    depends_on:
+      database-engine:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - pickle_data:/app/data/pickle
+      - image_data:/app/data/images
+      - thumbnail_data:/app/data/thumbnails
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - PICKLE_DIR=/app/data/pickle
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+    restart: unless-stopped
+
+volumes:
+  pickle_data:
+  image_data:
+  thumbnail_data:
+  redis_data:
+  es_data:

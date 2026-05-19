@@ -1,0 +1,153 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: feed-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: feed-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: feed-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ai-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: ai-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ai-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: notification-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notification-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: live-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: live-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: live-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: monetization-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: monetization-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: monetization-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+  namespace: 7963-platform
+  labels:
+    app: frontend
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: user-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: user-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: user-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rider-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: rider-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: rider-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: company-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: company-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: company-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: search-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: search-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: search-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: media-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: media-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: media-service

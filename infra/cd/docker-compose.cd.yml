@@ -1,0 +1,170 @@
+version: "3.8"
+
+services:
+  argocd-server:
+    image: quay.io/argoproj/argocd:v2.10.4
+    container_name: argocd-server
+    restart: unless-stopped
+    command:
+      - argocd-server
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - argocd-data:/home/argocd
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      ARGOCD_SERVER: "0.0.0.0:8080"
+      ARGOCD_IN_CLUSTER: "false"
+      ARGOCD_SSH_KEY_PATH: /home/argocd/.ssh/id_rsa
+    networks:
+      - 7963-cd-network
+
+  argocd-repo-server:
+    image: quay.io/argoproj/argocd:v2.10.4
+    container_name: argocd-repo-server
+    restart: unless-stopped
+    command:
+      - argocd-repo-server
+    volumes:
+      - argocd-repo-data:/home/argocd
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - 7963-cd-network
+
+  argocd-redis:
+    image: redis:7-alpine
+    container_name: argocd-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - argocd-redis-data:/data
+    networks:
+      - 7963-cd-network
+
+  argocd-dex:
+    image: quay.io/dexidp/dex:v2.38.0
+    container_name: argocd-dex
+    restart: unless-stopped
+    command:
+      - dex
+      - serve
+      - /dex/config.yaml
+    volumes:
+      - ./argocd/dex-config.yaml:/dex/config.yaml:ro
+    ports:
+      - "5556:5556"
+    networks:
+      - 7963-cd-network
+
+  terraform-runner:
+    image: hashicorp/terraform:1.7.0
+    container_name: terraform-runner
+    restart: "no"
+    working_dir: /workspace/infra/terraform
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        terraform init && \
+        terraform workspace select staging 2>/dev/null || terraform workspace new staging && \
+        terraform plan -var="environment=staging" -out=tfplan && \
+        echo "Terraform plan completed"
+    volumes:
+      - ..:/workspace
+      - terraform-data:/root/.terraform.d
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      TF_VAR_environment: staging
+    networks:
+      - 7963-cd-network
+
+  kustomize-runner:
+    image: linqk8s/kustomize:v5.3.0
+    container_name: kustomize-runner
+    restart: "no"
+    working_dir: /workspace/infra/k8s
+    entrypoint: ["kustomize"]
+    command:
+      - build
+      - --enable-helm
+      - overlays/staging
+    volumes:
+      - ..:/workspace
+    networks:
+      - 7963-cd-network
+
+  helm-runner:
+    image: alpine/helm:3.14.0
+    container_name: helm-runner
+    restart: "no"
+    working_dir: /workspace/infra/k8s
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        helm dependency update && \
+        helm template 7963-platform . -f values.yaml -f values-staging.yaml --namespace 7963-staging
+    volumes:
+      - ..:/workspace
+      - helm-data:/root/.cache/helm
+    networks:
+      - 7963-cd-network
+
+  deploy-validator:
+    image: python:3.11-slim
+    container_name: deploy-validator
+    restart: "no"
+    working_dir: /workspace
+    entrypoint: ["python3"]
+    command:
+      - -c
+      - |
+        import json, sys, yaml
+
+        def validate_k8s_manifest(path):
+            try:
+                with open(path) as f:
+                    for doc in yaml.safe_load_all(f):
+                        if doc and doc.get('kind'):
+                            print(f"  ✓ {doc['kind']}: {doc.get('metadata', {}).get('name', 'unknown')}")
+                return True
+            except Exception as e:
+                print(f"  ✗ {path}: {e}")
+                return False
+
+        paths = [
+            'infra/k8s/overlays/staging/deployment.yaml',
+            'infra/k8s/overlays/production/deployment.yaml',
+        ]
+
+        all_valid = True
+        for path in paths:
+            try:
+                if not validate_k8s_manifest(path):
+                    all_valid = False
+            except FileNotFoundError:
+                print(f"  - {path}: not found, skipping")
+
+        sys.exit(0 if all_valid else 1)
+    volumes:
+      - ..:/workspace
+    networks:
+      - 7963-cd-network
+
+networks:
+  7963-cd-network:
+    driver: bridge
+
+volumes:
+  argocd-data:
+    driver: local
+  argocd-repo-data:
+    driver: local
+  argocd-redis-data:
+    driver: local
+  terraform-data:
+    driver: local
+  helm-data:
+    driver: local

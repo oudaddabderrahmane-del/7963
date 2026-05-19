@@ -1,0 +1,90 @@
+name: 7963 Production Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to deploy'
+        required: true
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER: 7963-prod
+  DOCKER_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run lint
+        run: |
+          cd services/common && pip install -e . && flake8 .
+      - name: Run tests
+        run: |
+          cd services/social-service && pip install -r requirements.txt && pytest
+
+  build:
+    needs: [test]
+    strategy:
+      matrix:
+        service: [api-gateway, feed-service, chat-service, ai-service, media-service, search-service, notification-service, live-service, moderation-service, monetization-service]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker
+        run: docker build -f services/${{ matrix.service }}/Dockerfile -t $DOCKER_REGISTRY/${{ matrix.service }}:$GITHUB_SHA .
+      - name: Push to ECR
+        run: docker push $DOCKER_REGISTRY/${{ matrix.service }}:$GITHUB_SHA
+
+  deploy-staging:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to staging
+        run: |
+          kubectl set image deployment/${{ matrix.service }} ${{ matrix.service }}=$DOCKER_REGISTRY/${{ matrix.service }}:$GITHUB_SHA -n 7963-staging
+
+  canary:
+    needs: [deploy-staging]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Canary deploy 10%
+        run: |
+          kubectl set image deployment/${{ matrix.service }}-canary ${{ matrix.service }}=$DOCKER_REGISTRY/${{ matrix.service }}:$GITHUB_SHA -n 7963-prod
+      - name: Wait and monitor
+        run: sleep 120
+      - name: Check error rate
+        run: |
+          ERROR_RATE=$(curl -s prometheus:9090/api/v1/query?query=rate(http_errors_total[5m]) | jq .data.result[0].value[1])
+          if (( $(echo "$ERROR_RATE > 0.01" | bc -l) )); then exit 1; fi
+
+  deploy-production:
+    needs: [canary]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Full rollout
+        run: |
+          kubectl set image deployment/${{ matrix.service }} ${{ matrix.service }}=$DOCKER_REGISTRY/${{ matrix.service }}:$GITHUB_SHA -n 7963-prod
+          kubectl rollout status deployment/${{ matrix.service }} -n 7963-prod
+
+  smoke-test:
+    needs: [deploy-production]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Health check
+        run: |
+          for service in feed chat ai media search notification live moderation monetization; do
+            curl -f http://api-gateway:8000/api/v1/$service/health || exit 1
+          done
+
+  rollback-if-failed:
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rollback
+        run: |
+          kubectl rollout undo deployment/${{ matrix.service }} -n 7963-prod
+          kubectl rollout status deployment/${{ matrix.service }} -n 7963-prod

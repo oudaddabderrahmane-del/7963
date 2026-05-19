@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: security-config
+  namespace: 7963-platform
+data:
+  RATE_LIMIT_REQUESTS: "60"
+  RATE_LIMIT_WINDOW: "60"
+  MAX_CONTENT_LENGTH: "10485760"
+  ALLOWED_ORIGINS: "https://7963.io,https://www.7963.io"
+  JWT_ALGORITHM: "RS256"
+  SESSION_TIMEOUT: "3600"

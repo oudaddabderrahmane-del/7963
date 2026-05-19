@@ -1,0 +1,93 @@
+groups:
+  - name: 7963_production_alerts
+    interval: 30s
+    rules:
+      - alert: HighErrorRate
+        expr: rate(http_errors_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Error rate above 5% for 5 minutes"
+          description: "HTTP error rate is {{ $value }} for the last 5 minutes"
+
+      - alert: HighLatency
+        expr: histogram_quantile(0.99, rate(http_request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "P99 latency above 2s"
+          description: "P99 latency is {{ $value }}s for the last 5 minutes"
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Service {{ $labels.instance }} is down"
+          description: "Service {{ $labels.instance }} has been unreachable for 1 minute"
+
+      - alert: HighDatabaseConnections
+        expr: sum(pg_stat_activity_count) > 80
+        for: 2m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Database connections above 80"
+          description: "Total database connections are {{ $value }}"
+
+      - alert: LowCacheHitRate
+        expr: (rate(redis_hits_total[5m]) / (rate(redis_hits_total[5m]) + rate(redis_misses_total[5m]))) < 0.8
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Redis cache hit rate below 80%"
+          description: "Cache hit rate is {{ $value | humanizePercentage }}"
+
+      - alert: AIInferenceSlow
+        expr: histogram_quantile(0.95, rate(ai_inference_duration_seconds_bucket[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: ai
+        annotations:
+          summary: "AI inference P95 above 500ms"
+          description: "AI inference P95 latency is {{ $value }}s"
+
+      - alert: HighDiskUsage
+        expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.1
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Disk usage above 90%"
+          description: "Available disk space is {{ $value | humanizePercentage }} on {{ $labels.device }}"
+
+      - alert: ChatMessageDeliverySlow
+        expr: histogram_quantile(0.99, rate(chat_message_delivery_seconds_bucket[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Chat message delivery P99 above 1s"
+          description: "Chat delivery P99 latency is {{ $value }}s"
+
+      - alert: RateLimitThreshold
+        expr: rate(rate_limit_exceeded_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Rate limit exceeded more than 10/min"
+          description: "Rate limit exceeded {{ $value }} times per minute"

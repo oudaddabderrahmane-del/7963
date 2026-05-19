@@ -1,0 +1,257 @@
+groups:
+  - name: infrastructure
+    interval: 30s
+    rules:
+      - alert: HighCPULoad
+        expr: sum(rate(node_cpu_seconds_total{mode!="idle"}[5m])) by (instance) / count(node_cpu_seconds_total{mode="idle"}) by (instance) > 0.8
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "CPU load is above 80% (instance {{ $labels.instance }})"
+          description: "CPU load has been above 80% for more than 5 minutes\n  Value: {{ $value | humanizePercentage }}"
+
+      - alert: HighMemoryLoad
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Memory usage above 85% (instance {{ $labels.instance }})"
+          description: "Memory usage has been above 85% for more than 5 minutes\n  Value: {{ $value | humanizePercentage }}"
+
+      - alert: PodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total[15m]) > 1
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Pod {{ $labels.pod }} is crash looping"
+          description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted {{ $value }} times in the last 15 minutes"
+
+      - alert: PodRestartsHigh
+        expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Pod {{ $labels.pod }} restarted more than 5 times in 1h"
+          description: "Pod {{ $labels.pod }} has {{ $value }} restarts in the last hour"
+
+      - alert: DiskSpaceLow
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Disk space below 10% on {{ $labels.instance }}"
+          description: "Disk space is {{ $value | humanizePercentage }} available on {{ $labels.instance }}"
+
+      - alert: HighNetworkErrors
+        expr: rate(node_network_receive_errors_total[5m]) / rate(node_network_receive_packets_total[5m]) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "High network error rate on {{ $labels.instance }}"
+          description: "Network error rate is {{ $value | humanizePercentage }} on interface {{ $labels.device }}"
+
+  - name: database
+    interval: 30s
+    rules:
+      - alert: PostgreSQLHighConnections
+        expr: pg_stat_activity_count{datname!~"template.*|postgres"} > 100
+        for: 2m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "PostgreSQL connections exceeding 100"
+          description: "Database {{ $labels.datname }} has {{ $value }} active connections"
+
+      - alert: PostgreSQLReplicaLag
+        expr: pg_replication_lag_seconds > 10
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "PostgreSQL replica lag exceeds 10s"
+          description: "Replication lag is {{ $value }}s for {{ $labels.instance }}"
+
+      - alert: PostgreSQLSlowQueries
+        expr: rate(pg_stat_activity_max_tx_duration{state="active"}[5m]) > 100
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "PostgreSQL slow queries exceeding threshold"
+          description: "More than 100 slow queries in the last 5 minutes ({{ $value }})"
+
+      - alert: RDSHighCPU
+        expr: aws_rds_cpuutilization_average > 75
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "RDS instance {{ $labels.dbinstance_identifier }} CPU > 75%"
+          description: "RDS CPU utilization is {{ $value }}% for {{ $labels.dbinstance_identifier }}"
+
+      - alert: RedisMemoryHigh
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Redis memory usage above 80%"
+          description: "Redis memory usage is {{ $value | humanizePercentage }} on {{ $labels.instance }}"
+
+      - alert: RedisNoConnectedClients
+        expr: redis_connected_clients == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Redis has no connected clients"
+          description: "Redis instance {{ $labels.instance }} has 0 connected clients - possible outage"
+
+  - name: application
+    interval: 30s
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (service)
+          /
+          sum(rate(http_requests_total[5m])) by (service) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Error rate above 5% for {{ $labels.service }}"
+          description: "HTTP 5xx error rate is {{ $value | humanizePercentage }} for service {{ $labels.service }}"
+
+      - alert: HighLatency
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)) > 2
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "P99 latency above 2s for {{ $labels.service }}"
+          description: "P99 latency is {{ $value }}s for service {{ $labels.service }}"
+
+      - alert: FeedServiceSlow
+        expr: histogram_quantile(0.95, sum(rate(feed_ranking_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 3m
+        labels:
+          severity: warning
+          team: feed
+        annotations:
+          summary: "Feed ranking latency above 500ms"
+          description: "Feed ranking P95 latency is {{ $value }}s"
+
+      - alert: AIServiceSlow
+        expr: histogram_quantile(0.95, sum(rate(ai_inference_duration_seconds_bucket[5m])) by (le)) > 2
+        for: 3m
+        labels:
+          severity: warning
+          team: ai
+        annotations:
+          summary: "AI inference latency above 2s"
+          description: "AI inference P95 latency is {{ $value }}s"
+
+      - alert: MediaProcessingQueueDepth
+        expr: sqs_queue_messages_visible{queue="media-processing"} > 100
+        for: 5m
+        labels:
+          severity: warning
+          team: media
+        annotations:
+          summary: "Media processing queue depth exceeds 100"
+          description: "Media processing queue has {{ $value }} messages waiting"
+
+      - alert: LowSuccessRate
+        expr: (1 - (sum(rate(http_requests_total{status=~"5.."}[5m])) by (service) / sum(rate(http_requests_total[5m])) by (service))) * 100 < 95
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Success rate below 95% for {{ $labels.service }}"
+          description: "Success rate for {{ $labels.service }} is {{ $value }}%"
+
+      - alert: HealthCheckFailed
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Health check failed for {{ $labels.instance }}"
+          description: "Service {{ $labels.instance }} health endpoint is not responding"
+
+  - name: business
+    interval: 5m
+    rules:
+      - alert: RevenueDrop
+        expr: |
+          (sum(increase(platform_revenue_daily[1d])) by (service)
+          -
+          sum(increase(platform_revenue_daily[1d] offset 1d)) by (service))
+          /
+          sum(increase(platform_revenue_daily[1d] offset 1d)) by (service) < -0.2
+        labels:
+          severity: critical
+          team: business
+        annotations:
+          summary: "Daily revenue dropped by more than 20%"
+          description: "Revenue decreased {{ $value | humanizePercentage }} compared to yesterday"
+
+      - alert: UserSignupDrop
+        expr: |
+          (sum(increase(platform_new_users_total[1d])) by (role)
+          -
+          sum(increase(platform_new_users_total[1d] offset 1d)) by (role))
+          /
+          sum(increase(platform_new_users_total[1d] offset 1d)) by (role) < -0.5
+        labels:
+          severity: warning
+          team: business
+        annotations:
+          summary: "New user signups dropped by more than 50%"
+          description: "Signups decreased {{ $value | humanizePercentage }} compared to yesterday (role: {{ $labels.role }})"
+
+      - alert: SubscriptionCancellationSpike
+        expr: |
+          (sum(increase(subscription_cancellations_total[1d]))
+          /
+          sum(subscription_active_total)) * 100 > 10
+        labels:
+          severity: warning
+          team: business
+        annotations:
+          summary: "Subscription cancellation spike detected"
+          description: "Cancellations are {{ $value | humanizePercentage }} of active subscriptions"
+
+      - alert: AdCTRDrop
+        expr: |
+          (sum(rate(ad_impressions_total[1h]))
+          /
+          sum(rate(ad_clicks_total[1h]))) < 0.001
+        for: 1h
+        labels:
+          severity: warning
+          team: business
+        annotations:
+          summary: "Ad CTR dropped below 0.1%"
+          description: "Click-through rate is {{ $value | humanizePercentage }}"

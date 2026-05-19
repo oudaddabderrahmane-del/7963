@@ -1,0 +1,141 @@
+groups:
+  - name: service_slas
+    interval: 1m
+    rules:
+      - record: service:sla_ratio:avg_over_30d
+        expr: |
+          sum(rate(http_requests_total{status!~"5.."}[30d])) by (service)
+          /
+          sum(rate(http_requests_total[30d])) by (service)
+
+  - name: service_errors
+    interval: 30s
+    rules:
+      - record: service:error_rate:avg_5m
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m])) by (service)
+          /
+          sum(rate(http_requests_total[5m])) by (service)
+
+  - name: service_latency
+    interval: 30s
+    rules:
+      - record: service:request_latency:p99_5m
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+          )
+
+      - record: service:request_latency:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+          )
+
+      - record: service:request_latency:p50_5m
+        expr: |
+          histogram_quantile(0.50,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service)
+          )
+
+  - name: platform_metrics
+    interval: 1m
+    rules:
+      - record: service:active_users:sum
+        expr: sum(active_users_total) by (service)
+
+      - record: platform:requests_total:rate_5m
+        expr: sum(rate(http_requests_total[5m]))
+
+      - record: platform:revenue_daily:sum
+        expr: sum(increase(platform_revenue_daily[1d])) by (plan_type)
+
+      - record: platform:new_users_daily:sum
+        expr: sum(increase(platform_new_users_total[1d])) by (role)
+
+  - name: ai_metrics
+    interval: 30s
+    rules:
+      - record: ai:inference_time:p50_5m
+        expr: |
+          histogram_quantile(0.50,
+            sum(rate(ai_inference_duration_seconds_bucket[5m])) by (le, model)
+          )
+
+      - record: ai:inference_time:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(ai_inference_duration_seconds_bucket[5m])) by (le, model)
+          )
+
+      - record: ai:inference_requests:rate_5m
+        expr: sum(rate(ai_inference_requests_total[5m])) by (model)
+
+      - record: ai:gpu_utilization:avg_5m
+        expr: avg(nvidia_gpu_utilization) by (gpu)
+
+  - name: feed_metrics
+    interval: 30s
+    rules:
+      - record: feed:ranking_time:p50_5m
+        expr: |
+          histogram_quantile(0.50,
+            sum(rate(feed_ranking_duration_seconds_bucket[5m])) by (le)
+          )
+
+      - record: feed:ranking_requests:rate_5m
+        expr: sum(rate(feed_ranking_requests_total[5m]))
+
+  - name: cache_metrics
+    interval: 30s
+    rules:
+      - record: cache:hit_rate:ratio_5m
+        expr: |
+          sum(rate(cache_hits_total[5m]))
+          /
+          (sum(rate(cache_hits_total[5m])) + sum(rate(cache_misses_total[5m])))
+
+      - record: redis:memory_usage:ratio
+        expr: redis_memory_used_bytes / redis_memory_max_bytes
+
+      - record: redis:hit_rate:ratio_5m
+        expr: |
+          sum(rate(redis_keyspace_hits_total[5m]))
+          /
+          (sum(rate(redis_keyspace_hits_total[5m])) + sum(rate(redis_keyspace_misses_total[5m])))
+
+  - name: database_metrics
+    interval: 1m
+    rules:
+      - record: postgres:connection_usage:ratio
+        expr: pg_stat_activity_count / pg_settings_max_connections
+
+      - record: postgres:cache_hit_ratio:5m
+        expr: |
+          sum(rate(pg_stat_database_blks_hit[5m]))
+          /
+          (sum(rate(pg_stat_database_blks_hit[5m])) + sum(rate(pg_stat_database_blks_read[5m])))
+
+      - record: postgres:transactions_per_second:rate_5m
+        expr: sum(rate(pg_stat_database_xact_commit[5m])) by (datname)
+
+  - name: infrastructure_metrics
+    interval: 1m
+    rules:
+      - record: node:cpu_utilization:avg_5m
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) by (instance)
+
+      - record: node:memory_utilization:avg_5m
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+      - record: cluster:cpu_requests:sum
+        expr: sum(kube_pod_container_resource_requests_cpu_cores) by (namespace)
+
+      - record: cluster:memory_requests:sum
+        expr: sum(kube_pod_container_resource_requests_memory_bytes) by (namespace)
+
+      - record: cluster:cpu_limits:sum
+        expr: sum(kube_pod_container_resource_limits_cpu_cores) by (namespace)
+
+      - record: cluster:memory_limits:sum
+        expr: sum(kube_pod_container_resource_limits_memory_bytes) by (namespace)

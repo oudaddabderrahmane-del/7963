@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  loki:
+    image: grafana/loki:2.9.4
+    container_name: loki-prod
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki:/etc/loki
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki-config.yaml
+    networks:
+      - 7963-monitoring-prod
+
+  promtail:
+    image: grafana/promtail:2.9.4
+    container_name: promtail-prod
+    restart: unless-stopped
+    volumes:
+      - ./promtail:/etc/promtail
+      - /var/log:/var/log
+    command: -config.file=/etc/promtail/promtail-config.yaml
+    networks:
+      - 7963-monitoring-prod
+
+  tempo:
+    image: grafana/tempo:2.4.1
+    container_name: tempo-prod
+    restart: unless-stopped
+    ports:
+      - "4317:4317"
+      - "3200:3200"
+    volumes:
+      - ./tempo:/etc/tempo
+      - tempo-data:/tmp/tempo
+    command: -config.file=/etc/tempo/tempo-config.yaml
+    networks:
+      - 7963-monitoring-prod
+
+networks:
+  7963-monitoring-prod:
+    driver: bridge
+
+volumes:
+  loki-data:
+    driver: local
+  tempo-data:
+    driver: local

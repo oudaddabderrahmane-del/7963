@@ -1,0 +1,139 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: chat-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: chat-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: chat-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: feed-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: feed-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: feed-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ai-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: ai-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: ai-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: media-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: media-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: media-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: search-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: search-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: search-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: notification-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: notification-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: live-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: live-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: live-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: moderation-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: moderation-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: moderation-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: social-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: social-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: social-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: monetization-service-pdb-v2
+  namespace: 7963-platform
+  labels:
+    app: monetization-service
+    environment: production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: monetization-service

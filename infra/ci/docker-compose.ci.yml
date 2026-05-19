@@ -1,0 +1,125 @@
+version: "3.8"
+
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: ci-postgres
+    restart: "no"
+    environment:
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_pass
+      POSTGRES_DB: 7963_test
+    ports:
+      - "5432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data:rw,noexec,nosuid,size=1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d 7963_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-test:
+    image: redis:7-alpine
+    container_name: ci-redis
+    restart: "no"
+    ports:
+      - "6379:6379"
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio-test:
+    image: minio/minio:latest
+    container_name: ci-minio
+    restart: "no"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=512m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  localstack-test:
+    image: localstack/localstack:3.0
+    container_name: ci-localstack
+    restart: "no"
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: sqs,sns,s3,lambda,dynamodb
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    tmpfs:
+      - /var/lib/localstack:rw,noexec,nosuid,size=512m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: infra/ci/Dockerfile.test
+      target: test
+    container_name: ci-test-runner
+    restart: "no"
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+      minio-test:
+        condition: service_healthy
+      localstack-test:
+        condition: service_healthy
+    environment:
+      CI: "true"
+      DATABASE_URL: postgresql://test_user:test_pass@postgres-test:5432/7963_test
+      REDIS_URL: redis://redis-test:6379/0
+      STORAGE_ENDPOINT: http://minio-test:9000
+      STORAGE_ACCESS_KEY: minioadmin
+      STORAGE_SECRET_KEY: minioadmin
+      AWS_ENDPOINT_URL: http://localstack-test:4566
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      ENVIRONMENT: test
+      LOG_LEVEL: ERROR
+    volumes:
+      - ./test-results:/app/test-results
+      - ./coverage:/app/coverage
+    networks:
+      - ci-network
+
+  lint-runner:
+    build:
+      context: .
+      dockerfile: infra/ci/Dockerfile.test
+      target: lint
+    container_name: ci-lint-runner
+    restart: "no"
+    environment:
+      CI: "true"
+    volumes:
+      - ./lint-results:/app/lint-results
+    networks:
+      - ci-network
+
+networks:
+  ci-network:
+    driver: bridge

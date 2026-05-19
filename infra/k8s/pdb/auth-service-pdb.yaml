@@ -1,0 +1,13 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth-service-pdb
+  namespace: 7963-platform
+  labels:
+    app: auth-service
+    environment: production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: auth-service

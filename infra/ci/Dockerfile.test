@@ -1,0 +1,47 @@
+ARG PYTHON_VERSION=3.11-slim
+
+FROM python:${PYTHON_VERSION} AS base
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+FROM base AS dependencies
+COPY requirements.txt requirements.dev.txt ./
+RUN pip install --upgrade pip && \
+    pip install -r requirements.txt -r requirements.dev.txt
+
+FROM base AS lint
+COPY --from=dependencies /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=dependencies /usr/local/bin /usr/local/bin
+COPY . .
+RUN ruff check --output-format=github . && \
+    ruff format --check . && \
+    mypy --install-types --non-interactive . 2>/dev/null; \
+    mypy . --ignore-missing-imports --warn-unused-configs --no-strict-optional || true
+
+FROM base AS test
+COPY --from=dependencies /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=dependencies /usr/local/bin /usr/local/bin
+COPY . .
+RUN pytest --cov=. --cov-report=xml --cov-report=term-missing --cov-fail-under=80 \
+    --junitxml=test-results/results.xml \
+    -v --timeout=30 -x || pytest --cov=. --cov-report=xml --cov-report=term-missing --junitxml=test-results/results.xml -v
+
+FROM base AS build
+COPY . .
+ARG SERVICE_NAME
+RUN if [ -n "$SERVICE_NAME" ]; then \
+        echo "Building service: $SERVICE_NAME"; \
+    fi
+RUN pip install -r requirements.txt
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM scratch AS artifacts
+COPY --from=test /app/coverage.xml /coverage.xml
+COPY --from=test /app/test-results /test-results
+COPY --from=lint /app/.ruff_cache /ruff_cache

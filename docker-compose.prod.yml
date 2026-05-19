@@ -1,0 +1,708 @@
+version: "3.9"
+
+# ============================================
+# 7963 PRODUCTION OVERRIDE
+# Overrides base docker-compose.yml for
+# production-grade service orchestration.
+# All 11 microservices, frontend, and infra.
+# ============================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-restart: &restart-policy
+  restart: unless-stopped
+
+services:
+  # ==========================================
+  # INFRASTRUCTURE
+  # ==========================================
+  postgres:
+    image: pgvector/pgvector:pg16
+    <<: *restart-policy
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: 7963
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./app/scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    <<: *restart-policy
+    logging: *default-logging
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redis}
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  elasticsearch:
+    image: elasticsearch:8.12
+    <<: *restart-policy
+    logging: *default-logging
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # ==========================================
+  # MICROSERVICES
+  # ==========================================
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8001:8001"
+    environment:
+      - SERVICE_NAME=auth-service
+      - OTEL_SERVICE_NAME=7963-auth-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_JWT_ALGORITHM=HS256
+      - 7963_FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+      - 7963_S3_BUCKET=${S3_BUCKET:-7963-media}
+      - 7963_AWS_REGION=${AWS_REGION:-us-east-1}
+      - FIREBASE_CREDENTIALS_PATH=${FIREBASE_CREDENTIALS_PATH:-}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8002:8002"
+    environment:
+      - SERVICE_NAME=user-service
+      - OTEL_SERVICE_NAME=7963-user-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_S3_BUCKET=${S3_BUCKET:-7963-media}
+      - 7963_AWS_REGION=${AWS_REGION:-us-east-1}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  rider-service:
+    build:
+      context: ./services/rider-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8003:8003"
+    environment:
+      - SERVICE_NAME=rider-service
+      - OTEL_SERVICE_NAME=7963-rider-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_S3_BUCKET=${S3_BUCKET:-7963-media}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  company-service:
+    build:
+      context: ./services/company-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8004:8004"
+    environment:
+      - SERVICE_NAME=company-service
+      - OTEL_SERVICE_NAME=7963-company-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_RIDER_SERVICE_URL=http://rider-service:8003
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  feed-service:
+    build:
+      context: ./services/feed-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8005:8005"
+    environment:
+      - SERVICE_NAME=feed-service
+      - OTEL_SERVICE_NAME=7963-feed-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  search-service:
+    build:
+      context: ./services/search-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8006:8006"
+    environment:
+      - SERVICE_NAME=search-service
+      - OTEL_SERVICE_NAME=7963-search-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_OPENSEARCH_HOST=elasticsearch:9200
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 1G
+
+  media-service:
+    build:
+      context: ./services/media-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8007:8007"
+    environment:
+      - SERVICE_NAME=media-service
+      - OTEL_SERVICE_NAME=7963-media-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_S3_BUCKET=${S3_BUCKET:-7963-media}
+      - 7963_AWS_REGION=${AWS_REGION:-us-east-1}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 1G
+
+  ai-service:
+    build:
+      context: ./services/ai-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8008:8008"
+    environment:
+      - SERVICE_NAME=ai-service
+      - OTEL_SERVICE_NAME=7963-ai-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+        reservations:
+          cpus: "1"
+          memory: 4G
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8009:8009"
+    environment:
+      - SERVICE_NAME=notification-service
+      - OTEL_SERVICE_NAME=7963-notification-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8009/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  live-service:
+    build:
+      context: ./services/live-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8010:8010"
+    environment:
+      - SERVICE_NAME=live-service
+      - OTEL_SERVICE_NAME=7963-live-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+  monetization-service:
+    build:
+      context: ./services/monetization-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8011:8011"
+    environment:
+      - SERVICE_NAME=monetization-service
+      - OTEL_SERVICE_NAME=7963-monetization-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8011/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # ==========================================
+  # SOCIAL SERVICE
+  # ==========================================
+  social-service:
+    build:
+      context: ./services/social-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "8012:8012"
+    environment:
+      - SERVICE_NAME=social-service
+      - OTEL_SERVICE_NAME=7963-social-service
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_JWT_SECRET=${JWT_SECRET}
+      - 7963_FEED_SERVICE_URL=http://feed-service:8005
+      - 7963_NOTIFICATION_SERVICE_URL=http://notification-service:8009
+      - 7963_AI_SERVICE_URL=http://ai-service:8008
+      - 7963_MEDIA_SERVICE_URL=http://media-service:8007
+      - 7963_LIVE_SERVICE_URL=http://live-service:8010
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # ==========================================
+  # FRONTEND
+  # ==========================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
+      - NEXT_PUBLIC_FIREBASE_API_KEY=${FIREBASE_API_KEY}
+      - NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${FIREBASE_AUTH_DOMAIN}
+      - NEXT_PUBLIC_FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}
+      - NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${FIREBASE_STORAGE_BUCKET}
+      - NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID}
+      - NEXT_PUBLIC_FIREBASE_APP_ID=${FIREBASE_APP_ID}
+    depends_on:
+      - auth-service
+      - media-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000', r => process.exit(r.statusCode !== 200))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # ==========================================
+  # BACKGROUND WORKERS (Celery)
+  # ==========================================
+  celery-media:
+    build:
+      context: ./services/media-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    command: celery -A app.tasks worker --loglevel=info --concurrency=4 -Q media-processing
+    environment:
+      - SERVICE_NAME=celery-media
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - 7963_S3_BUCKET=${S3_BUCKET:-7963-media}
+      - 7963_AWS_REGION=${AWS_REGION:-us-east-1}
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 4G
+        reservations:
+          cpus: "1"
+          memory: 2G
+
+  celery-ai:
+    build:
+      context: ./services/ai-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    command: celery -A app.tasks worker --loglevel=info --concurrency=2 -Q ai-inference,feed-indexer
+    environment:
+      - SERVICE_NAME=celery-ai
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+        reservations:
+          cpus: "1"
+          memory: 4G
+
+  ai-worker:
+    build: ./services/ai-service
+    command: celery -A app.celery_app worker --loglevel=info --concurrency=4
+    env_file: .env
+    depends_on: [redis, postgres]
+    networks: [7963-network]
+    restart: unless-stopped
+
+  ai-beat:
+    build: ./services/ai-service
+    command: celery -A app.celery_app beat --loglevel=info
+    env_file: .env
+    depends_on: [redis, postgres]
+    networks: [7963-network]
+    restart: unless-stopped
+
+  celery-monetization:
+    build:
+      context: ./services/monetization-service
+      dockerfile: Dockerfile
+    <<: *restart-policy
+    logging: *default-logging
+    command: celery -A app.tasks worker --loglevel=info --concurrency=2 -Q monetization-events,notification-delivery
+    environment:
+      - SERVICE_NAME=celery-monetization
+      - 7963_DATABASE_URL=postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/7963
+      - 7963_REDIS_URL=redis://:${REDIS_PASSWORD:-redis}@redis:6379/0
+      - LOG_LEVEL=info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # ==========================================
+  # MONITORING
+  # ==========================================
+  prometheus:
+    image: prom/prometheus:v2.51
+    <<: *restart-policy
+    logging: *default-logging
+    volumes:
+      - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ./infra/monitoring/prometheus/recording-rules.yml:/etc/prometheus/recording-rules.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    ports:
+      - "9090:9090"
+    depends_on:
+      - redis
+      - postgres
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  grafana:
+    image: grafana/grafana:10.4
+    <<: *restart-policy
+    logging: *default-logging
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      - ./infra/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./infra/monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/monitoring/grafana/alerting:/etc/grafana/provisioning/alerting:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.97
+    <<: *restart-policy
+    logging: *default-logging
+    volumes:
+      - ./infra/monitoring/opentelemetry/collector-config.yml:/etc/otel-collector-config.yml:ro
+    command:
+      - '--config=/etc/otel-collector-config.yml'
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8888:8888"
+      - "8889:8889"
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  pgdata:
+    driver: local
+  redis-data:
+    driver: local
+  es-data:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local

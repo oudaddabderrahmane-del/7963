@@ -1,0 +1,185 @@
+name: Security Scan
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  push:
+    branches: [main, develop]
+    paths:
+      - "services/**"
+      - "frontend/**"
+      - "infra/**"
+      - "requirements*.txt"
+      - "package*.json"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  trivy-scan:
+    name: Trivy Container Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy on filesystem
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-fs-results.sarif
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: 1
+          ignore-unfixed: true
+          scanners: vuln,secret,config
+
+      - name: Upload results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fs-results.sarif
+          category: trivy-fs
+
+      - name: Generate summary
+        run: |
+          echo "## Trivy Filesystem Scan" >> $GITHUB_STEP_SUMMARY
+          echo "Scanned: all project files" >> $GITHUB_STEP_SUMMARY
+          echo "Severity: CRITICAL, HIGH, MEDIUM" >> $GITHUB_STEP_SUMMARY
+          echo "Scanners: vuln, secret, config" >> $GITHUB_STEP_SUMMARY
+
+  snyk-scan:
+    name: Snyk Dependency Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Snyk Python scan
+        uses: snyk/actions/python@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=medium --all-projects --json-file-output=snyk-results.json
+
+      - name: Snyk IaC scan
+        if: hashFiles('infra/terraform') != ''
+        uses: snyk/actions/iac@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          file: infra/terraform
+          args: --severity-threshold=medium
+
+      - name: Upload Snyk results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: snyk-results.json
+          category: snyk
+
+      - name: Snyk summary
+        run: |
+          echo "## Snyk Dependency Scan" >> $GITHUB_STEP_SUMMARY
+          if [ -f snyk-results.json ]; then
+            echo "Results generated" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "No vulnerabilities found" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  gitleaks-scan:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gitleaks-results.sarif
+          category: gitleaks
+
+      - name: Gitleaks summary
+        run: |
+          echo "## Gitleaks Secret Scan" >> $GITHUB_STEP_SUMMARY
+          echo "Scanning for hardcoded secrets, passwords, API keys..." >> $GITHUB_STEP_SUMMARY
+
+  tfsec-scan:
+    name: TFSec Infrastructure Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.0
+
+      - name: Terraform Init
+        run: terraform init -backend=false
+
+      - uses: aquasecurity/tfsec-action@v1
+        with:
+          working_directory: infra/terraform
+          format: sarif
+          output: tfsec-results.sarif
+          soft_fail: true
+
+      - name: Upload results
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: infra/terraform/tfsec-results.sarif
+          category: tfsec
+
+      - name: TFSec summary
+        run: |
+          echo "## TFSec Infrastructure Scan" >> $GITHUB_STEP_SUMMARY
+          echo "Scanned Terraform configurations for misconfigurations" >> $GITHUB_STEP_SUMMARY
+
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  notify-slack:
+    name: Notify Security Team
+    runs-on: ubuntu-latest
+    needs: [trivy-scan, snyk-scan, gitleaks-scan, tfsec-scan]
+    if: failure() && github.event_name == 'schedule'
+    steps:
+      - name: Slack Notification
+        uses: 8398a7/action-slack@v3
+        with:
+          status: failure
+          text: |
+            🔒 Security scan detected issues!
+            Repository: ${{ github.repository }}
+            Workflow: ${{ github.workflow }}
+            Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_SECURITY_URL }}

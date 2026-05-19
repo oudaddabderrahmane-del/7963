@@ -1,0 +1,380 @@
+{
+  "title": "7963 Business Metrics",
+  "uid": "business-metrics",
+  "version": 1,
+  "schemaVersion": 36,
+  "tags": ["7963", "business", "kpi"],
+  "timezone": "utc",
+  "editable": false,
+  "refresh": "5m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": ["5m", "15m", "30m", "1h"]
+  },
+  "panels": [
+    {
+      "title": "Revenue (Daily)",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(platform_revenue_daily[1d])) by (plan_type)",
+          "legendFormat": "{{ plan_type }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "USD",
+          "custom": {
+            "stacking": { "mode": "normal" }
+          }
+        }
+      }
+    },
+    {
+      "title": "Revenue (Monthly)",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(platform_revenue_daily[30d])) by (plan_type)",
+          "legendFormat": "{{ plan_type }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "USD",
+          "custom": {
+            "stacking": { "mode": "normal" }
+          }
+        }
+      }
+    },
+    {
+      "title": "Revenue Trend",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(platform_revenue_daily) by (plan_type)",
+          "legendFormat": "{{ plan_type }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "USD",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "Active Subscriptions by Plan",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "subscription_active_total",
+          "legendFormat": "{{ plan_type }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "stacking": { "mode": "normal" }
+          }
+        }
+      }
+    },
+    {
+      "title": "Subscription Changes",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(subscription_new_total[1d])",
+          "legendFormat": "New"
+        },
+        {
+          "expr": "rate(subscription_cancellations_total[1d])",
+          "legendFormat": "Cancellations"
+        },
+        {
+          "expr": "rate(subscription_upgrades_total[1d])",
+          "legendFormat": "Upgrades"
+        },
+        {
+          "expr": "rate(subscription_downgrades_total[1d])",
+          "legendFormat": "Downgrades"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "MRR & Churn Rate",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(subscription_mrr_total)",
+          "legendFormat": "MRR"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "USD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 50000 },
+              { "color": "green", "value": 100000 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "New User Signups",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 16 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(platform_new_users_total[1d])) by (role)",
+          "legendFormat": "{{ role }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "stacking": { "mode": "normal" }
+          }
+        }
+      }
+    },
+    {
+      "title": "Signup Trend",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 16 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(platform_new_users_total[1d])) by (role)",
+          "legendFormat": "{{ role }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "User Growth (Cumulative)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 16 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(platform_total_users)",
+          "legendFormat": "Total Users"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "Content Uploaded Per Day",
+      "type": "barchart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 24 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(media_uploads_total[1d])) by (content_type)",
+          "legendFormat": "{{ content_type }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "stacking": { "mode": "normal" }
+          }
+        }
+      }
+    },
+    {
+      "title": "Ad Impressions & CTR",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 24 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(ad_impressions_total[1h])",
+          "legendFormat": "Impressions"
+        },
+        {
+          "expr": "rate(ad_clicks_total[1h])",
+          "legendFormat": "Clicks",
+          "yaxis": 2
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "Click-Through Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 24 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(ad_clicks_total[1h])) / sum(rate(ad_impressions_total[1h])) * 100",
+          "legendFormat": "CTR %"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": { "showPoints": "never" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 0.5 },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "title": "Sponsorship Deals",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 32 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(sponsorship_deals_created_total[1d])",
+          "legendFormat": "Created"
+        },
+        {
+          "expr": "sponsorship_deals_active",
+          "legendFormat": "Active",
+          "yaxis": 2
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "Rider Rankings Updated",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 32 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "rate(rider_rankings_updated_total[1d])",
+          "legendFormat": "Updates/day"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "DAU / MAU",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 32 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(platform_dau)",
+          "legendFormat": "DAU"
+        },
+        {
+          "expr": "sum(platform_mau)",
+          "legendFormat": "MAU"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "showPoints": "never" }
+        }
+      }
+    },
+    {
+      "title": "Business KPI Summary",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 40 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(increase(platform_revenue_daily[1d]))", "legendFormat": "Today Revenue" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "USD" } }
+    },
+    {
+      "title": "Active Users Now",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 40 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(active_users_total)", "legendFormat": "Active Users" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "title": "Total Signups Today",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 40 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(increase(platform_new_users_total[1d]))", "legendFormat": "New Users" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "title": "Avg Revenue Per User",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 40 },
+      "datasource": "Prometheus",
+      "targets": [
+        { "expr": "sum(increase(platform_revenue_daily[1d])) / sum(platform_total_users)", "legendFormat": "ARPU" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "USD" } }
+    }
+  ]
+}
