@@ -1,0 +1,83 @@
+{
+    "experimentalServices": {
+        "frontend": {
+            "routePrefix": "/"
+        },
+        "ai-service": {
+            "entrypoint": "services/ai-service",
+            "routePrefix": "/_/ai-service"
+        },
+        "analytics-service": {
+            "entrypoint": "services/analytics-service",
+            "routePrefix": "/_/analytics-service"
+        },
+        "api-gateway": {
+            "entrypoint": "services/api-gateway",
+            "routePrefix": "/_/api-gateway"
+        },
+        "auth-service": {
+            "entrypoint": "services/auth-service",
+            "routePrefix": "/_/auth-service"
+        },
+        "company-service": {
+            "entrypoint": "services/company-service",
+            "routePrefix": "/_/company-service"
+        },
+        "database-engine": {
+            "entrypoint": "services/database-engine",
+            "routePrefix": "/_/database-engine"
+        },
+        "database-service": {
+            "entrypoint": "services/database-service",
+            "routePrefix": "/_/database-service"
+        },
+        "feed-service": {
+            "entrypoint": "services/feed-service",
+            "routePrefix": "/_/feed-service"
+        },
+        "live-service": {
+            "entrypoint": "services/live-service",
+            "routePrefix": "/_/live-service"
+        },
+        "media-service": {
+            "entrypoint": "services/media-service",
+            "routePrefix": "/_/media-service"
+        },
+        "monetization-service": {
+            "entrypoint": "services/monetization-service",
+            "routePrefix": "/_/monetization-service"
+        },
+        "notification-service": {
+            "entrypoint": "services/notification-service",
+            "routePrefix": "/_/notification-service"
+        },
+        "payments-service": {
+            "entrypoint": "services/payments-service",
+            "routePrefix": "/_/payments-service"
+        },
+        "rider-service": {
+            "entrypoint": "services/rider-service",
+            "routePrefix": "/_/rider-service"
+        },
+        "search-service": {
+            "entrypoint": "services/search-service",
+            "routePrefix": "/_/search-service"
+        },
+        "social-graph": {
+            "entrypoint": "services/social-graph",
+            "routePrefix": "/_/social-graph"
+        },
+        "social-service": {
+            "entrypoint": "services/social-service",
+            "routePrefix": "/_/social-service"
+        },
+        "user-service": {
+            "entrypoint": "services/user-service",
+            "routePrefix": "/_/user-service"
+        },
+        "vehicle-service": {
+            "entrypoint": "services/vehicle-service",
+            "routePrefix": "/_/vehicle-service"
+        }
+    }
+}
