@@ -1,6 +1,8 @@
 {
   "experimentalServices": {
     "frontend": {
+      "entrypoint": "frontend",
+      "framework": "nextjs",
       "routePrefix": "/"
     }
   }
