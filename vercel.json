@@ -1,0 +1,7 @@
+{
+  "rootDirectory": "frontend",
+  "framework": "nextjs",
+  "buildCommand": "npx next build",
+  "outputDirectory": ".next",
+  "ignoreCommand": "npx turbo-ignore"
+}
