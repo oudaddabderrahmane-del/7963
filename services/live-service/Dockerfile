@@ -8,6 +8,8 @@ FROM python:3.12-slim
 
 WORKDIR /app
 COPY --from=builder /root/.local /root/.local
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 COPY . .
 
 ENV PATH=/root/.local/bin:$PATH

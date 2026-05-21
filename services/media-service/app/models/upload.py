@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Integer, BigInteger, Text, Boolean
+from sqlalchemy import String, Integer, BigInteger, Text, Boolean, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 from common_pkg.database.base import Base

@@ -12,6 +12,8 @@ WORKDIR /app
 
 COPY --from=builder /root/.local /root/.local
 ENV PATH=/root/.local/bin:$PATH
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 
 COPY . .
 

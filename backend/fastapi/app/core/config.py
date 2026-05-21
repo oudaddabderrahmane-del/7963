@@ -3,6 +3,7 @@ Configuration module for FastAPI application.
 Handles environment variables and application settings.
 """
 
+import os
 from pydantic_settings import BaseSettings
 from typing import Optional
 
@@ -45,7 +46,18 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:8000",
         "http://127.0.0.1:3000",
+        "https://7963.io",
+        "https://app.7963.io",
+        "https://api.7963.io",
+        "https://*.pages.dev",
     ]
+
+    @property
+    def cors_origins(self) -> list[str]:
+        env_origins = os.environ.get("CORS_ORIGINS", "")
+        if env_origins:
+            return [o.strip() for o in env_origins.split(",") if o.strip()]
+        return self.ALLOWED_ORIGINS
     
     # AWS S3
     AWS_REGION: str = "us-east-1"

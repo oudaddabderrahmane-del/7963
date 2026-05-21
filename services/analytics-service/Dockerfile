@@ -12,6 +12,8 @@ RUN groupadd -r analytics && useradd -r -g analytics -d /app -s /sbin/nologin an
 WORKDIR /app
 
 COPY --from=builder /root/.local /usr/local
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 
 COPY --chown=analytics:analytics __init__.py .
 COPY --chown=analytics:analytics app/ app/

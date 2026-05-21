@@ -13,6 +13,8 @@ WORKDIR /app
 RUN groupadd -r payments && useradd -r -g payments payments
 
 COPY --from=builder /root/.local /root/.local
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 COPY . .
 
 ENV PATH=/root/.local/bin:$PATH \

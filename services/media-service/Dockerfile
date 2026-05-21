@@ -6,9 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
+COPY services/media-service/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
 
 FROM python:3.12-slim
 
@@ -24,7 +23,9 @@ WORKDIR /app
 
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
-COPY . .
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
+COPY services/media-service/ .
 
 RUN mkdir -p /tmp/uploads /tmp/live && chown -R media:media /tmp/uploads /tmp/live
 

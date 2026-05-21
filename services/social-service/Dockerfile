@@ -7,6 +7,8 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 COPY app/ ./app/
 EXPOSE 8012
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8012"]

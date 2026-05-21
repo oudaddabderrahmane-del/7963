@@ -15,6 +15,8 @@ RUN groupadd --gid 1000 appuser && \
     mkdir -p /app/data/pickle && \
     chown -R appuser:appuser /app
 
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 COPY . .
 
 ENV PATH=/root/.local/bin:$PATH \

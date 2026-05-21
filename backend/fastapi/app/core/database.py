@@ -10,19 +10,16 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Use SQLite if DATABASE_URL starts with sqlite or if a local flag is set
-USE_SQLITE = True
+USE_SQLITE = (os.environ.get("USE_SQLITE", "false").lower() == "true")
 if USE_SQLITE:
     db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "7963_dev.db")
     db_url = f"sqlite+aiosqlite:///{db_path}"
     logger.info(f"Using SQLite database: {db_path}")
 else:
     db_url = settings.DATABASE_URL
+    logger.info(f"Using database: {db_url.split('@')[-1] if '@' in db_url else db_url}")
 
-# Create async engine
-engine_kwargs = dict(
-    echo=settings.DATABASE_ECHO,
-)
+engine_kwargs = dict(echo=settings.DATABASE_ECHO)
 if not USE_SQLITE:
     engine_kwargs.update(pool_pre_ping=True, pool_size=20, max_overflow=0)
 

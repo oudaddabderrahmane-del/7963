@@ -25,6 +25,15 @@ export default function UploadPage() {
   const [uploading, setUploading] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const getAuthToken = async (): Promise<string | null> => {
+    if (!user) return null
+    try {
+      return await user.getIdToken()
+    } catch {
+      return null
+    }
+  }
+
   const validateFile = (file: File): string | null => {
     if (!ALLOWED_TYPES.includes(file.type) && !file.name.match(/\.(mp4|mov|mkv|webm)$/i)) {
       return 'Unsupported format. Use MP4, MOV, MKV, or WebM.'
@@ -57,6 +66,12 @@ export default function UploadPage() {
   const removeFile = (id: string) => setFiles(prev => prev.filter(f => f.id !== id))
 
   const startUpload = async () => {
+    const token = await getAuthToken()
+    if (!token) {
+      alert('You must be signed in to upload. Please sign in and try again.')
+      return
+    }
+
     setUploading(true)
     const queued = files.filter(f => f.status === 'queued')
 
@@ -65,11 +80,11 @@ export default function UploadPage() {
 
       try {
         const totalChunks = Math.ceil(fileItem.file.size / CHUNK_SIZE)
-        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8007'
+        const apiBase = process.env.NEXT_PUBLIC_MEDIA_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8007'
 
         const startRes = await fetch(`${apiBase}/api/v1/media/upload/start`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
           body: JSON.stringify({
             file_name: fileItem.file.name,
             file_size: fileItem.file.size,
@@ -78,19 +93,22 @@ export default function UploadPage() {
             total_chunks: totalChunks,
           }),
         })
-        if (!startRes.ok) throw new Error('Failed to start upload')
+        if (!startRes.ok) throw new Error(`Failed to start upload (${startRes.status})`)
         const startData = await startRes.json()
 
         setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, sessionId: startData.session_id } : f))
 
         for (let i = 0; i < totalChunks; i++) {
-          const currentFile = files.find(f => f.id === fileItem.id)
-          if (currentFile?.status === 'paused') {
-            while (files.find(f => f.id === fileItem.id)?.status === 'paused') {
-              await new Promise(r => setTimeout(r, 500))
-            }
-            if (files.find(f => f.id === fileItem.id)?.status === 'failed') break
+          setFiles(prev => {
+            const current = prev.find(f => f.id === fileItem.id)
+            if (current?.status === 'paused') return prev
+            return prev
+          })
+
+          while (files.find(f => f.id === fileItem.id)?.status === 'paused') {
+            await new Promise(r => setTimeout(r, 500))
           }
+          if (files.find(f => f.id === fileItem.id)?.status === 'failed') break
 
           const start = i * CHUNK_SIZE
           const end = Math.min(start + CHUNK_SIZE, fileItem.file.size)
@@ -99,12 +117,18 @@ export default function UploadPage() {
           const formData = new FormData()
           formData.append('chunk', chunk)
 
-          const chunkRes = await fetch(`${apiBase}/api/v1/media/upload/chunk?session_id=${startData.session_id}&chunk_index=${i}`, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-            body: formData,
-          })
-          if (!chunkRes.ok) throw new Error(`Chunk ${i} failed`)
+          const chunkRes = await fetch(
+            `${apiBase}/api/v1/media/upload/chunk?session_id=${startData.session_id}&chunk_index=${i}`,
+            {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${token}` },
+              body: formData,
+            }
+          )
+          if (!chunkRes.ok) {
+            const errBody = await chunkRes.text().catch(() => '')
+            throw new Error(`Chunk ${i} failed (${chunkRes.status}): ${errBody}`)
+          }
 
           const progress = ((i + 1) / totalChunks) * 100
           setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, progress: Math.round(progress) } : f))
@@ -112,10 +136,10 @@ export default function UploadPage() {
 
         const completeRes = await fetch(`${apiBase}/api/v1/media/upload/complete`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
           body: JSON.stringify({ session_id: startData.session_id, title: fileItem.file.name }),
         })
-        if (!completeRes.ok) throw new Error('Failed to complete upload')
+        if (!completeRes.ok) throw new Error(`Failed to complete upload (${completeRes.status})`)
 
         setFiles(prev => prev.map(f => f.id === fileItem.id ? { ...f, status: 'completed', progress: 100 } : f))
       } catch (err: any) {
@@ -127,7 +151,9 @@ export default function UploadPage() {
   }
 
   const togglePause = (id: string) => {
-    setFiles(prev => prev.map(f => f.id === id ? { ...f, status: f.status === 'paused' ? 'uploading' : 'paused' } : f))
+    setFiles(prev => prev.map(f =>
+      f.id === id ? { ...f, status: f.status === 'paused' ? 'uploading' : 'paused' } : f
+    ))
   }
 
   const queuedCount = files.filter(f => f.status === 'queued').length
@@ -149,7 +175,6 @@ export default function UploadPage() {
           <p className="text-sm text-[#8F8F8F] mt-1">Upload videos to 7963 — MP4, MOV, MKV, WebM up to 20GB</p>
         </div>
 
-        {/* Drop zone */}
         <div
           onDragOver={e => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
@@ -165,7 +190,6 @@ export default function UploadPage() {
           <input ref={inputRef} type="file" multiple accept=".mp4,.mov,.mkv,.webm,video/*" onChange={e => { if (e.target.files?.length) addFiles(e.target.files) }} className="hidden" />
         </div>
 
-        {/* File list */}
         {files.length > 0 && (
           <div className="mt-8 space-y-3">
             <div className="flex items-center justify-between">

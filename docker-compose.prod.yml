@@ -88,8 +88,8 @@ services:
   # ==========================================
   auth-service:
     build:
-      context: ./services/auth-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/auth-service/Dockerfile
     <<: *restart-policy
     logging: *default-logging
     ports:
@@ -128,8 +128,8 @@ services:
 
   user-service:
     build:
-      context: ./services/user-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/user-service/Dockerfile
     <<: *restart-policy
     logging: *default-logging
     ports:
@@ -161,8 +161,8 @@ services:
 
   rider-service:
     build:
-      context: ./services/rider-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/rider-service/Dockerfile
     <<: *restart-policy
     logging: *default-logging
     ports:
@@ -193,8 +193,8 @@ services:
 
   company-service:
     build:
-      context: ./services/company-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/company-service/Dockerfile
     <<: *restart-policy
     logging: *default-logging
     ports:
@@ -225,7 +225,8 @@ services:
 
   feed-service:
     build:
-      context: ./services/feed-service
+      context: .
+      dockerfile: services/feed-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -256,7 +257,8 @@ services:
 
   search-service:
     build:
-      context: ./services/search-service
+      context: .
+      dockerfile: services/search-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -291,7 +293,8 @@ services:
 
   media-service:
     build:
-      context: ./services/media-service
+      context: .
+      dockerfile: services/media-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -327,7 +330,8 @@ services:
 
   ai-service:
     build:
-      context: ./services/ai-service
+      context: .
+      dockerfile: services/ai-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -361,7 +365,8 @@ services:
 
   notification-service:
     build:
-      context: ./services/notification-service
+      context: .
+      dockerfile: services/notification-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -392,7 +397,8 @@ services:
 
   live-service:
     build:
-      context: ./services/live-service
+      context: .
+      dockerfile: services/live-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -426,7 +432,8 @@ services:
 
   monetization-service:
     build:
-      context: ./services/monetization-service
+      context: .
+      dockerfile: services/monetization-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -461,7 +468,8 @@ services:
   # ==========================================
   social-service:
     build:
-      context: ./services/social-service
+      context: .
+      dockerfile: services/social-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -534,7 +542,8 @@ services:
   # ==========================================
   celery-media:
     build:
-      context: ./services/media-service
+      context: .
+      dockerfile: services/media-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -562,7 +571,8 @@ services:
 
   celery-ai:
     build:
-      context: ./services/ai-service
+      context: .
+      dockerfile: services/ai-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging
@@ -604,7 +614,8 @@ services:
 
   celery-monetization:
     build:
-      context: ./services/monetization-service
+      context: .
+      dockerfile: services/monetization-service
       dockerfile: Dockerfile
     <<: *restart-policy
     logging: *default-logging

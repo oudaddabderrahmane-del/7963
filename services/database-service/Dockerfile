@@ -9,6 +9,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
+COPY common_pkg /common_pkg
+RUN pip install --no-cache-dir -e /common_pkg
 COPY . .
 EXPOSE 8013
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
