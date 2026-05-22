@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { signInWithPopup, signOut, onAuthStateChanged, type User } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
 
@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!auth) {
-      console.warn('[auth] Firebase Auth not initialized — auth disabled')
+      console.warn('[auth] Firebase Auth not initialized')
       setLoading(false)
       return
     }
@@ -43,15 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error('[auth] onAuthStateChanged error:', err)
         setError(err.message)
         setLoading(false)
-      }
+      },
     )
     return unsub
   }, [])
 
   const signInWithGoogle = useCallback(async () => {
     if (!auth || !googleProvider) {
-      const msg = 'Firebase not initialized. Check your .env.local config.'
-      setError(msg)
+      setError('Firebase not initialized. Check that all NEXT_PUBLIC_FIREBASE_* env vars are set.')
       return
     }
     try {
@@ -62,16 +61,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const code = e?.code || ''
       let msg = e?.message || 'Sign-in failed'
 
-      if (code === 'auth/popup-blocked') msg = 'Popup was blocked by your browser. Allow popups and try again.'
-      else if (code === 'auth/popup-closed-by-user') msg = 'Sign-in cancelled. Try again.'
+      if (code === 'auth/popup-blocked') msg = 'Popup blocked. Allow popups for this site and try again.'
+      else if (code === 'auth/popup-closed-by-user') msg = 'Sign-in cancelled.'
       else if (code === 'auth/cancelled-popup-request') msg = 'Sign-in cancelled.'
-      else if (code === 'auth/unauthorized-domain') msg = 'This domain is not authorized for Firebase Auth. Add it in Firebase Console > Authentication > Settings > Authorized domains.'
-      else if (code === 'auth/operation-not-allowed') msg = 'Google sign-in is not enabled. Enable it in Firebase Console > Authentication > Sign-in methods.'
-      else if (code === 'auth/network-request-failed') msg = 'Network error. Check your internet connection.'
-      else if (code === 'auth/invalid-api-key') msg = 'Invalid Firebase API key. Check your .env.local config.'
+      else if (code === 'auth/unauthorized-domain') msg = 'Domain not authorized. Add it in Firebase Console → Authentication → Settings → Authorized domains.'
+      else if (code === 'auth/operation-not-allowed') msg = 'Google sign-in not enabled. Enable it in Firebase Console → Authentication → Sign-in methods.'
+      else if (code === 'auth/network-request-failed') msg = 'Network error. Check your connection.'
+      else if (code === 'auth/invalid-api-key') msg = 'Invalid Firebase API key. Check NEXT_PUBLIC_FIREBASE_API_KEY.'
 
       setError(msg)
-      console.error('[auth] Sign-in error:', code, e)
     }
   }, [])
 
@@ -80,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signOut(auth)
       setUser(null)
+      setError(null)
     } catch (e: any) {
       setError(e?.message || 'Logout failed')
     }
@@ -89,6 +88,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, loading, error, signInWithGoogle, logout, clearError }}>
+      {error && (
+        <div className="fixed top-4 right-4 z-[9999] max-w-sm">
+          <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4 shadow-2xl backdrop-blur-xl">
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-red-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-red-300 leading-relaxed">{error}</p>
+              </div>
+              <button onClick={clearError} className="text-red-400/60 hover:text-red-300 transition-colors shrink-0 bg-transparent border-none cursor-pointer p-0">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {children}
     </AuthContext.Provider>
   )
